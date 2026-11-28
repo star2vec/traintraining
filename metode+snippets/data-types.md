@@ -1,6 +1,5 @@
 # data-types.md — lists, numpy, pandas, torch: shapes, axes, conversions
 
-Goal: no more time lost on "what shape is this" and "how does it become that".
 Base reflex: `print(type(x), x.shape)` (or `len(x)` for lists) before any new operation.
 
 -----
