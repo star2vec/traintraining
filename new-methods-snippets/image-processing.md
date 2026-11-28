@@ -165,7 +165,7 @@ Use mode='edge' rather than padding with zeros. Zeros are black, so a light back
 ```python
 SIZE = 28
 
-def cropsquare(img, x1, x2, y1, y2):
+def cropsquare(img, x1, y1, x2, y2):
   piece = img[y1:y2+1, x1:x2+1]
   h, w = piece.shape
   side = max(h, w)
@@ -173,7 +173,7 @@ def cropsquare(img, x1, x2, y1, y2):
   left = (side-w)//2
   square = np.zeros((side, side), dtype=np.float32)
   square[top:top+h, left:left+w] = piece
-  pil = Image.fromarray(square*255).astype(np.uint8).resize((SIZE, SIZE))
+  pil = Image.fromarray((square*255).astype(np.uint8)).resize((SIZE, SIZE))
   return np.array(pil).astype(np.float32) / 255.0
 ```
 
