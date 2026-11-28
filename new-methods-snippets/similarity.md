@@ -13,14 +13,14 @@
 
 ```python
 import numpy as np
-from sentence_transformers import SentenceTransformers
+from sentence_transformers import SentenceTransformer
 
 queries = list(test['query'])
 cands = list(docs['text'])
 
 st = SentenceTransformer(MODEL_PATH)
 Q = st.encode(queries, normalize_embeddings=True)
-C = st.encode(cands, normalize_embeddings=False)
+C = st.encode(cands, normalize_embeddings=True)
 
 S = Q @ C.T
 
@@ -93,7 +93,7 @@ print(E.shape)                                       # check: (number of texts, 
 ### 1.D: cu word2vec
 ```python
 from gensim.models import Word2Vec
-from sklearn.preprocesing import normalize
+from sklearn.preprocessing import normalize
 
 sentences = [t.split() for t in queries + candidates]
 w2v = Word2Vec(sentences, vector_size=100, window=3, min_count=2, sg=1, epochs=50, seed=0, workers=1)
@@ -107,8 +107,8 @@ def texvec(t):
         return np.zeros(w2v.vector_size)
     return np.mean(vecs, axis=0)
 
-Q = unit(np.array([texvec(t) for t in queries]))
-C = unit(np.array([texvec(t) for t in candidates]))
+Q = normalize(np.array([texvec(t) for t in queries]))
+C = normalize(np.array([texvec(t) for t in candidates]))
 ```
 
 ### 1.E: image-text (CLIP)
