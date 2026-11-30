@@ -27,12 +27,12 @@ test['text'] = test['text'].fillna('').astype('str')
 print(train['label'].value_counts())
 
 # cuvinte pe text
-print(train['text'].str.split().len().describe())
+print(train['text'].str.split().str.len().describe())
 
 for c in train['label'].unique():
   rows = train['text'][train['label']==c]
   for i in range(min(3, len(rows))):
-    print(c, rows['text'].iloc[i][:200])
+    print(c, rows.iloc[i][:200])
 
 trainwords = set()
 for t in train['text']:
@@ -64,7 +64,7 @@ What to read from it:
 
 Transformam din labels in numere si inapoi:
 ```python
-classes = sort(train['labels'].unique())
+classes = sorted(train['label'].unique())
 cid = {}
 for i in range(len(classes)):
   cid[classes[i]] = i
@@ -159,9 +159,9 @@ def textfeats(t):
       nrdigits += 1
     if ch in '?!/,:;':
       nrsemne += 1
-  return len(t), len(t) / max(nrcuv, 1) nrcuv, nrdigits, nrsemne, nrcaps
+  return len(t), len(t) / max(nrcuv, 1), nrcuv, nrdigits, nrsemne, nrcaps
 
-Ftrain = np.array([texfeats(t) for t in train['text']])
+Ftrain = np.array([textfeats(t) for t in train['text']])
 ```
 
 Dupa aceea dam average la probs de la 2 modele, unul pt tfidf celallat pt style:
@@ -169,8 +169,8 @@ Dupa aceea dam average la probs de la 2 modele, unul pt tfidf celallat pt style:
 ```python
 from sklearn.ensemble import HistGradientBoostingClassifier
 
-F_train = np.array([text_features(t) for t in train['text']])     # (N, 7)
-F_test = np.array([text_features(t) for t in test['text']])
+F_train = np.array([textfeats(t) for t in train['text']])     # (N, 7)
+F_test = np.array([textfeats(t) for t in test['text']])
 
 m_text = LogisticRegression(C=10, max_iter=2000).fit(X_train, y)   # X_train: TF-IDF from 3.A
 m_feat = HistGradientBoostingClassifier().fit(F_train, y)          # trees: no scaling needed
@@ -211,9 +211,9 @@ Words and characters see different things; averaging their probabilities usually
 
 ```python
 mwords = make_pipeline(TfidfVectorizer(ngram_range=(1, 2), min_df=2, sublinear_tf=True),
-                      LogisticRegression(C=10, max_iter=2000).fit(train['text'], y))
+                      LogisticRegression(C=10, max_iter=2000)).fit(train['text'], y)
 mchars = make_pipeline(TfidfVectorizer(analyzer='char_wb', ngram_range=(2, 5), min_df=2, sublinear_tf=True),
-                      LogisticRegression(C=10, max_iter=2000).fit(train['text'], y))
+                      LogisticRegression(C=10, max_iter=2000)).fit(train['text'], y)
 p = 0.5 * mwords.predict_proba(test['text']) + 0.5 * mchars.predict_proba(test['text'])
 pred = p.argmax(axis=1)
 ```
@@ -250,10 +250,10 @@ from transformers import AutoTokenizer, AutoModelForSequenceClassification
 
 MAXLEN = 128
 DEVICE = 'mps'
-tokenizer = AutoTokenizer.from_pretrained(MODEL_PATH)
+tok = AutoTokenizer.from_pretrained(MODEL_PATH)
 model = AutoModelForSequenceClassification.from_pretrained(MODEL_PATH, num_labels=K, ignore_mismatched_sizes=True).to(DEVICE)
 
-def makeloader(texts, pairs, bs=16, shuffle):
+def makeloader(texts, pairs, shuffle, bs=16):
   pairs = [(texts[i], int(labels[i])) for i in range(len(texts))]
   return DataLoader(pairs, batch_size=bs, shuffle=shuffle)
 
@@ -261,7 +261,7 @@ def lossfn(model, batch):
   texts, labels = batch
   labels = labels.to(DEVICE)
   enc = tok(list(texts), padding=True, truncation=True, max_length=MAXLEN, return_tensors='pt').to(DEVICE)
-  return model(**enc, labels).loss
+  return model(**enc, labels=labels).loss
 
 def predlogits(model, texts, bs=64):
   model.eval()
@@ -278,8 +278,8 @@ def scorefn(model, loader):
   for pair in loader.dataset:
     texts.append(pair[0])
     labels.append(pair[1])
-  preds = predlogits(model, texts, bs=64)
-  return lf1_score(labels, preds, average='macrp')
+  preds = predlogits(model, texts, bs=64).argmax(axis=1)
+  return f1_score(labels, preds, average='macro')
 
 fit_loader = make_loader(fit_texts, fit_y, shuffle=True)
 val_loader = make_loader(val_texts, val_y, shuffle=False)
@@ -304,15 +304,16 @@ collate_fn=lambda b: b keeps the batch as a plain list, since word lists have di
 ```python
 from transformers import AutoTokenizer, AutoModelForTokenClassification
 
-model = AutoModelForTokenClassification.from_pretrained(MODEL_PATH, num_labels=len(tagnames), ignore_mismatched_sizes=True).to(DEVICE)
-tok = AutoTokenizer.from_pretrained(MODEL_PATH)
-
 tagset = set()
 for st in tags:
   for t in st:
     tagset.add(t)
 tagnames = sort(tagset)
 tag2id = {t:s for s, t in enumerate(tagnames)}
+
+model = AutoModelForTokenClassification.from_pretrained(MODEL_PATH, num_labels=len(tagnames), ignore_mismatched_sizes=True).to(DEVICE)
+tok = AutoTokenizer.from_pretrained(MODEL_PATH)
+
 
 def align(sentwords, senttags):
   enc = tok(sentwords, is_split_into_words=True, truncation=True, max_length=MAXLEN)
@@ -362,7 +363,7 @@ def predtags(model, sentwords):
     prev = wid
   return out
 
-loader = DataLoader(list(zip(fitsents, fittags)), batch_siz16, shuffle=True, collate_fn = lambda b: b)
+loader = DataLoader(list(zip(fitsents, fittags)), batch_size=16, shuffle=True, collate_fn = lambda b: b)
 ```
 
 ### PT.2: Text to text (correction, translation, simplification)
@@ -372,7 +373,7 @@ A given seq2seq model (T5, BART). Baseline to beat: return the input unchanged.
 ```python
 from transformers import AutoModelForSeq2SeqLM
 
-model = AutoModelFOrSeq2SeqqLM.from_pretrained(MODEL_PATH).to(DEVICE)
+model = AutoModelForSeq2SeqLM.from_pretrained(MODEL_PATH).to(DEVICE)
 tok = AutoTokenizer.from_pretrained(MODEL_PATH)
 
 PROMPT = 'grammar: '
@@ -381,7 +382,7 @@ def rewrite(texts, bs=16, beams=4):
   outs = []
   model.eval()
   for s in range(0, len(texts), bs):
-    textin = PROMPT + texts[s:s+bs]
+    textin = [PROMPT + t for t in texts[s:s+bs]]
     enc = tok(textin, max_length=MAXLEN, truncation=True, padding=True, return_tensors='pt').to(DEVICE)
     with torch.no_grad():
       ids = model.generate(**enc, max_new_tokens=128, num_beams=beams)
@@ -392,7 +393,7 @@ def s2slossfn(model, batch):
   src, tgt = batch
   enc = tok([PROMPT + s for s in src], padding=True, max_length=MAXLEN, truncation=True, return_tensors='pt').to(DEVICE)
   lab = tok(list(tgt), padding=True, truncation=True, max_length=MAXLEN, return_tensors='pt')['input_ids'].to(DEVICE)
-  lab[lab == tok.pad_token_ids] = -100
+  lab[lab == tok.pad_token_id] = -100
   return model(**enc, labels=lab).loss
 ```
 
