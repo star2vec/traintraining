@@ -73,9 +73,9 @@ class ImgDataset(Dataset):
   def __len__(self):
     return len(self.paths)
 
-  def __getitem_(self, i):
+  def __getitem__(self, i):
     x = loadimg(self.paths[i], self.size)
-    if self.augment==True
+    if self.augment==True:
       x = augment(x)
     if self.labels is None:
       return x
@@ -95,12 +95,12 @@ class ArrayDataset(Dataset):
     self.labels = labels
     self.augment = augment
     X = X.astype(np.float32)
-    if (X.max > 1):
+    if (X.max() > 1):
       X = X / 255.0
     if X.ndim == 3:
       X = X[:, None, :, :] # (N, 1, H, W): add the channel
     else:
-      X = X.transpose(3, 0, 1, 2)  # (N, H, W, 3) -> (N, 3, H, W)
+      X = X.transpose(0, 3, 1, 2)  # (N, H, W, 3) -> (N, 3, H, W)
     self.X = torch.tensor(X)
 
   def __len__(self):
@@ -142,9 +142,9 @@ def augment(x): # x: (C, H, W)
   if torch.rand(1).item() < 0.5:
     x = torch.flip(x, dims=[2]) # left-right; dims=[1] would be up-down
   if torch.rand(1).item() < 0.5:
-    dy = int(torch.randn(-4, 5, (1,)).item())
-    dx = int(torch.randn(-4, 5, (1,)).item())
-    x = torch.roll(x, shifts=(dx, dy), dims=(1, 2)) # small shift
+    dy = int(torch.randint(-4, 5, (1,)).item())
+    dx = int(torch.randint(-4, 5, (1,)).item())
+    x = torch.roll(x, shifts=(dy, dx), dims=(1, 2)) # small shift
   x = x * (0.8 + 0.4 * torch.rand(1).item())      # brightness   
   return x
 ```
@@ -173,9 +173,9 @@ class SmallCNN(nn.Module):
   def __init__(self, in_ch=1, K=10, w=32): # K - nr de clase
     super().__init__()
     self.features = nn.Sequential(
-      nn.Conv2d(in_ch, w, 3, padding=1), nn.BatchNorm(w), nn.ReLU(), nn.MaxPool2d(2),
-      nn.Conv2d(w, 2*w, 3, padding=1), nn.BatchNorm(2*w), nn.ReLU(), nn.MaxPool2d(2),
-      nn.Conv2d(2*w, 4*w, 3, padding=1), nn.BatchNorm(4*w), nn.ReLU(),
+      nn.Conv2d(in_ch, w, 3, padding=1), nn.BatchNorm2d(w), nn.ReLU(), nn.MaxPool2d(2),
+      nn.Conv2d(w, 2*w, 3, padding=1), nn.BatchNorm2d(2*w), nn.ReLU(), nn.MaxPool2d(2),
+      nn.Conv2d(2*w, 4*w, 3, padding=1), nn.BatchNorm2d(4*w), nn.ReLU(),
       nn.AdaptiveAvgPool2d(1)) # (B, 4w, 1, 1) whatever the image size
     self.head = nn.Sequential(nn.Flatten(), nn.Dropout(0.3), nn.Linear(4*w, K))
 
@@ -280,7 +280,7 @@ ce = nn.CrossEntropyLoss()
 
 def loss_fn(model, batch):
   x, y = batch
-  return loss_fn(model(x.to(DEVICE)), y.to(DEVICE))
+  return ce(model(x.to(DEVICE)), y.to(DEVICE))
 
 def score_fn(model, loader):
   nrc = 0
@@ -333,15 +333,15 @@ preds = probs.argmax(axis=1)
 One network, one last layer with all outputs side by side; each part gets its own loss. Box [x1, y1, x2, y2] scaled to [0, 1].
 
 ```python
-model = torchvision.models.resent18(weights=None)
+model = torchvision.models.resnet18(weights=None)
 model.load_state_dict(torch.load(WEIGHTS_PATH, map_location='cpu'))
-model.fc = nn.Linear(model.fc.out_features, 1+4) # output 0: is there an object; 1..4: its box
+model.fc = nn.Linear(model.fc.in_features, 1+4) # output 0: is there an object; 1..4: its box
 model = model.to(DEVICE)
 
 bce = nn.BCEWithLogitsLoss()
 l1 = nn.L1Loss()
 
-deff loss_ln(model, batch):
+def loss_ln(model, batch):
   x, has, box = batch
   x = x.to(DEVICE)
   has = has.float().to(DEVICE)
