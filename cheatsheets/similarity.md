@@ -53,7 +53,7 @@ S = (Q @ C.T).toarray() # aici e toarray pt ca tfidfvec da return la a sparse ma
 ```
 ### 1.B: sentence model
 ```python
-st = SentenceTransformers(MODEL_PATH)
+st = SentenceTransformer(MODEL_PATH)
 
 Q = st.encode(queries, normalize_embeddings=True)
 C = st.encode(cands, normalize_embeddings=True)
@@ -169,7 +169,7 @@ from torchaudio.transforms import Spectrogram
 from sklearn.preprocessing import StandardScaler
 from sklearn.preprocessing import normalize
 
-spectf = Spectogram(n_fft=512, hop_length=256, power=1)
+spectf = Spectrogram(n_fft=512, hop_length=256, power=1)
 def clipvec(x):
   S = spectf(torch.tensor(x, dtype=torch.float32))
   logspec = torch.log(S + 1e-6).numpy()

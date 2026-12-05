@@ -191,7 +191,7 @@ from sklearn.metrics import f1_score
 def macrof1(preds, refs):
   return f1_score(preds, refs, average='macro')
 
-kf = KStratifiedFold(n_splits=5, random_state=0, shuffle=True)
+kf = StratifiedKFold(n_splits=5, random_state=0, shuffle=True)
 for C in [1, 10, 100]:
   model = make_pipeline(TfidfVectorizer(ngram_range=(1, 2), min_df=2, sublinear_tf=True),
                         LogisticRegression(C=C, max_iter=2000))
@@ -308,7 +308,7 @@ tagset = set()
 for st in tags:
   for t in st:
     tagset.add(t)
-tagnames = sort(tagset)
+tagnames = sorted(tagset)
 tag2id = {t:s for s, t in enumerate(tagnames)}
 
 model = AutoModelForTokenClassification.from_pretrained(MODEL_PATH, num_labels=len(tagnames), ignore_mismatched_sizes=True).to(DEVICE)

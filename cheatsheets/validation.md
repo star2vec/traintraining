@@ -13,7 +13,7 @@ def evaluate(model, X, y, kf, metric):
     preds = model.predict(X_val)
     scores.append(metric(preds, y_val))
 
-  print('folds: ', [round(s, 3) for s in scares])
+  print('folds: ', [round(s, 3) for s in scores])
   print('mean: ', round(np.mean(scores), 4), 'spread: ', round(np.std(scores), 4))
   return scores    
 ```

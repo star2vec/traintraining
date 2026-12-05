@@ -340,9 +340,9 @@ fit prints the training loss and the validation score after every epoch:
 
 ```python
 for lr in [1e-4, 1e-3, 3e-3]:
-  setseed(0)
+  set_seed(0)
   m = MLP(din, K)
-  fit(m, fitloader, valloader, loss_fn, score_fn, epochs=3, lr=lr)
+  fit(m, fit_loader, val_loader, loss_fn, score_fn, epochs=3, lr=lr)
 ```
 Same seed for every run, so only the learning rate differs.
 

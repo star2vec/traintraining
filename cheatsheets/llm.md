@@ -27,14 +27,14 @@ import torch
 from transformers import AutoTokenizer, AutoModelForCausalLM
 
 DEVICE = 'cuda' if torch.cuda.is_available() else 'cpu'
-DTYPE = torch.float16 if DEVICE == 'cpu' else torch.float3
+DTYPE = torch.float16 if DEVICE == 'cuda' else torch.float32
 
-tok = AutoTokenizer(MODEL_PATH)
+tok = AutoTokenizer.from_pretrained(MODEL_PATH)
 if tok.pad_token is None:
   tok.pad_token = tok.eos_token
 tok.padding_side = 'left'
 
-model = AutoModelForCausalLM(MODEL_PATH, dtype=DTYPE).to(DEVICE).eval()
+model = AutoModelForCausalLM.from_pretrained(MODEL_PATH, dtype=DTYPE).to(DEVICE).eval()
 print(model.config.model_type, sum(p.numel() for p in model.parameters()) / 1e6)
 print(tok.chat_template)
 ```
@@ -108,7 +108,7 @@ def first_token(word):
 options = ['yes', 'no']
 optionids = []
 for w in options:
-  optionids.append([first_token(w), first_token(' '+w), first_token(w.capitallize())]) # mai multe varainet de speling
+  optionids.append([first_token(w), first_token(' '+w), first_token(w.capitalize())]) # mai multe varainet de speling
 
 def choose(texts, bs=16):
   preds = []
@@ -118,8 +118,8 @@ def choose(texts, bs=16):
       last = model(**enc).logits[:, -1, :].float()
     scores = np.zeros((last.shape[0], len(options)))
     for i in range(len(options)):
-      scores.append[:, i] = last[:, optionsids[i]].max(dim=1).values
-    best = scores.argmax(dim=1)
+      scores[:, i] = last[:, optionids[i]].max(dim=1).values.cpu().numpy()
+    best = scores.argmax(axis=1)
     for i in range(len(best)):
       preds.append(options[best[i]])
     return preds
@@ -147,7 +147,7 @@ def textlogprob(text):
   total = 0.0
   for t in range(1, ids.shape[1]):
     total += logp[t-1, ids[0, t]].item()
-  return tital, ids.shape[1]-1
+  return total, ids.shape[1]-1
 ```
 
 * tok(text, return_tensors='pt') gives a dict: 'input_ids' (token numbers) and 'attention_mask' (1 = real token). ['input_ids'] keeps only the numbers; 'pt' makes a PyTorch tensor with a batch dimension, so ids is (1, L): 1 text, L tokens.
@@ -233,7 +233,7 @@ def parsejson(text):
 def answerretry(prompt, allowed, tries=3):
   for k in range(tries):
     out = generate([prompt], max_new_tokens=20)[0]
-    a = parse_answer(out, allowed)
+    a = parseanswer(out, allowed)
     if a is not None:
       return a
     prompt = prompt + out + '\nAnswer with exactly one of: ' + ', '.join(allowed) + '.\n'
@@ -241,11 +241,11 @@ def answerretry(prompt, allowed, tries=3):
 ```
 
 4.A: parse, then retry. It is only needed when the model writes freely (3.D). The output is messy text ("Yes, a cat is...", "The answer is Paris."), but the grader wants the exact answer.
-* parse_answer: the first word of the output that is an allowed answer, otherwise None.
+* parseanswer: the first word of the output that is an allowed answer, otherwise None.
 * parse_json: the part from the first { to the last }, read as JSON, otherwise None.
 * answer_with_retry: generate, then parse. If parsing fails, add the bad output plus "Answer with exactly one of: ..." to the prompt and ask again, up to 3 times, then use a fallback answer.
 * If the answer is one of a few fixed options, use 3.A instead: it reads scores, so it cannot produce messy text.
-* parse_answer takes the first allowed word, so "no doubt, yes" gives no.
+* parseanswer takes the first allowed word, so "no doubt, yes" gives no.
 * flags are options that change how a pattern behaves. re.S is one of them: it makes . match a new line too. Its long name is re.DOTALL, meaning "dot matches all", and the S stands for "single line", because the whole text is treated as one line.
   
 Regex used:
@@ -282,7 +282,7 @@ for k in range(5):
     gen = model.generate(**enc, max_new_tokens=30, do_sample=True, temperature=0.7,
                          pad_token_id=tok.pad_token_id)
     text = tok.decode(gen[0, prompt_len:], skip_special_tokens=True)    # only the new tokens
-    outs.append(parse_answer(text, allowed))
+    outs.append(parseanswer(text, allowed))
 
 counts = {}
 for o in outs:
@@ -326,7 +326,7 @@ C = vec.transform(all_chunks)
 def rag(question, k=3):
   s = (vec.transform([question]) @ C.T).toarray()[0] 
   top = np.argsort(-s)[:k]
-  context = '\n\n'.join('[{' + j+1 + '}] {' + all_chunks[i] + '}' for j, i in enumerate(top))
+  context = '\n\n'.join(f'[{j + 1}] {all_chunks[i]}' for j, i in enumerate(top))
   return chat_text(f'Answer using only the documents below.\n\n{context}\n\nQuestion: {question}\nAnswer briefly.')
 ```
 
@@ -372,9 +372,9 @@ def agent(question, max_steps=5):
   c = re.search(r'CALC\((.*?)\)', out)
   msgs.append({'role': 'assistant', 'content': out})
   if c is not None:
-   messages.append({'role': 'user', 'content': 'Result: ' + runtool(c.group(1))})
+   msgs.append({'role': 'user', 'content': 'Result: ' + runtool(c.group(1))})
   else:
-   messages.append({'role': 'user', 'content': 'Use CALC(...) or ANSWER(...).'})
+   msgs.append({'role': 'user', 'content': 'Use CALC(...) or ANSWER(...).'})
  return None
 ```
 
@@ -406,7 +406,7 @@ def finetune(model, pairs, epochs=1, lr=1e-4, bs=8):
           L = len(ids)
 
       idsrows, labrows, attrows = [], [], []
-      for ids, lab iin batch:
+      for ids, lab in batch:
         pad = L - len(ids)
         idsrows.append(ids + [tok.pad_token_id] * pad)
         labrows.append(lab + [-100] * pad)
@@ -555,7 +555,7 @@ for step in range(200):
   opt.zero_grad()
   loss.backward()
   opt.step()
-  id floss.item() > 10: # forget loss exploding: the model starts to break
+  if floss.item() > 10: # forget loss exploding: the model starts to break
     break
 
 model.eval()
@@ -582,7 +582,7 @@ import time
 
 start = time.time()
 generate(texts[:16])
-peitem = (time.time()-start) / 16
+per_item = (time.time()-start) / 16
 print('estimated minutes:', round(per_item * len(texts) / 60, 1))
 ```
 
@@ -685,7 +685,7 @@ def predict(texts):
     return preds
 
 val = [{'input': t, 'answer': a} for t, a in zip(train['text'][:200], train['label'][:200])]
-evaluate_llm(predict, val, exact_match)
+evalllm(predict, val, exactmatch)
 test_preds = predict(list(test['text']))
 ```
 
@@ -700,7 +700,7 @@ vec = TfidfVectorizer(ngram_range=(1, 2), sublinear_tf=True).fit(all_chunks)
 C = vec.transform(all_chunks)
 
 def predict(questions):
-    prompts = [rag_prompt(q, k=3) for q in questions]
+    prompts = [rag(q, k=3) for q in questions]
     outs = generate(prompts, max_new_tokens=30)     # 3.D
     answers = []
     for o in outs:
@@ -708,7 +708,7 @@ def predict(questions):
     return answers
 
 val = [{'input': q, 'answer': a} for q, a in zip(train['question'][:100], train['answer'][:100])]
-preds, scores = evaluate_llm(predict, val, exact_match)
+preds, scores = evalllm(predict, val, exactmatch)
 ```
 
 ### template 3: LoRA fine tune on (prompt, answer) pairs
@@ -728,7 +728,7 @@ def predict_from_prompts(prompts):
     preds, _ = choose(prompts)
     return preds
 
-evaluate_llm(predict_from_prompts, val, exact_match)                      # before
+evalllm(predict_from_prompts, val, exactmatch)                      # before
 
 model = model.float()                               # train in float32
 config = LoraConfig(r=8, lora_alpha=16, lora_dropout=0.05,
@@ -738,7 +738,7 @@ tok.padding_side = 'right'                          # training pads on the right
 finetune(model, fit_pairs, epochs=1, lr=2e-4)
 tok.padding_side = 'left'
 
-evaluate_llm(predict_from_prompts, val, exact_match)                      # after
+evalllm(predict_from_prompts, val, exactmatch)                      # after
 model = model.merge_and_unload()
 ```
 

@@ -65,7 +65,7 @@ def runpolicy(env, policy, episodes=100, seed=0):
       total += r
       done = terminated or truncated
     returns.append(total)
-  return float(np.mean(total)), float(np.std(total))
+  return float(np.mean(returns)), float(np.std(returns))
 
 def randompolicy(s):
   return env.action_space.sample()
@@ -328,9 +328,9 @@ def learnmodel(env, nS, nA, episodes=100, seed=0):
     P[s] = {}
     for a in range(nA):
       P[s][a] = []
-      n = counts(s, a).sum()
+      n = counts[s, a].sum()
       if n == 0:
-        P[s][a].append(1.0, s, 0.0, True)
+        P[s][a].append((1.0, s, 0.0, True))
       else:
         for s2 in range(nS):
           c = counts[s, a, s2]
@@ -349,11 +349,11 @@ Much less data than Q-learning when the state count is small.
 
 ## STEP 4: EVALUATE
 
-run_policy from step 2, on many episodes and seeds the training never used:
+runpolicy from step 2, on many episodes and seeds the training never used:
 
 ```python
-for name, pol in [('random', random_policy), ('rule', rule_policy), ('learned', greedy)]:
-    mean, std = run_policy(env, pol, episodes=500, seed=10000)
+for name, pol in [('random', randompolicy), ('rule', rule_policy), ('learned', greedy)]:
+    mean, std = runpolicy(env, pol, episodes=500, seed=10000)
     print(name, round(mean, 3), '+-', round(std / np.sqrt(500), 3))     # +- = uncertainty of the mean
 ```
 
@@ -443,12 +443,12 @@ def train(episodes, seed, alpha=0.1, gamma=0.99, time_limit=60):
             done = terminated or truncated
     return Q
 
-print('random:', run_policy(env, lambda s: env.action_space.sample(), episodes=500, seed=10000))
+print('random:', runpolicy(env, lambda s: env.action_space.sample(), episodes=500, seed=10000))
 for alpha in [0.05, 0.1, 0.3]:
     results = []
     for seed in [0, 1, 2]:
         Q = train(5000, seed, alpha=alpha)
-        results.append(run_policy(env, lambda s: int(np.argmax(Q[s])), episodes=500, seed=10000)[0])
+        results.append(runpolicy(env, lambda s: int(np.argmax(Q[s])), episodes=500, seed=10000)[0])
     print('alpha', alpha, 'mean over seeds', round(np.mean(results), 3))
 ```
 
@@ -462,7 +462,7 @@ nA = env.action_space.n
 
 V = value_iteration(P, nS, nA, gamma=0.99)
 policy = policy_from_values(P, V, nS, nA, gamma=0.99)
-print('planned:', run_policy(env, lambda s: int(policy[s]), episodes=1000, seed=10000))
+print('planned:', runpolicy(env, lambda s: int(policy[s]), episodes=1000, seed=10000))
 print(V.reshape(int(np.sqrt(nS)), -1).round(2))    # grid maps: values laid out as the map
 ```
 
@@ -470,12 +470,12 @@ print(V.reshape(int(np.sqrt(nS)), -1).round(2))    # grid maps: values laid out 
 
 ```python
 env = gym.make(ENV_NAME)                            # observation: a vector of numbers; actions: Discrete
-print('random:', run_policy(env, lambda s: env.action_space.sample(), episodes=100, seed=10000))
+print('random:', runpolicy(env, lambda s: env.action_space.sample(), episodes=100, seed=10000))
 
 best = None
 for seed in [0, 1]:
     net = dqn(env, episodes=300, seed=seed)
-    score = run_policy(env, dqn_policy(net), episodes=100, seed=10000)[0]
+    score = runpolicy(env, dqn_policy(net), episodes=100, seed=10000)[0]
     print('seed', seed, 'score', round(score, 2))
     if best is None or score > best[0]:
         best = (score, net)

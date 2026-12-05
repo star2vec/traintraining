@@ -73,7 +73,7 @@ def bfs(start):
   queue = deque([start])
   while len(queue) > 0:
     cell = queue.popleft()
-    for nxt in neighbours(cell):
+    for nxt in neighbors(cell):
       if nxt not in dist:
         dist[nxt] = dist[cell] + 1
         queue.append(nxt)
@@ -171,14 +171,14 @@ Write the game as four functions; minimax never needs anything else.
 # turn(state) -> 0 for the first player (maximizes), 1 for the second (minimizes)
 
 def alphabeta(state, depth, alpha, beta):
-  if depth==0 or isover(state)==True:
+  if depth==0 or is_over(state)==True:
     return evaluate(state), None
 
   bestmove = None
   if turn(state)==0:
     best = -float('inf')
     for m in moves(state):
-      v, _ = alphabeta(playstate(state, m), depth-1, alpha, beta)
+      v, _ = alphabeta(play(state, m), depth-1, alpha, beta)
       if v > best:
         best = v
         bestmove = m
@@ -188,7 +188,7 @@ def alphabeta(state, depth, alpha, beta):
   else:
     best = float('inf')
     for m in moves(state):
-      v, _ = alphabeta(playstate(state, m), depth-1, alpha, beta)
+      v, _ = alphabeta(play(state, m), depth-1, alpha, beta)
       if v < best:
         best = v
         bestmove = m
@@ -225,7 +225,7 @@ def playout(state, n=50):
   total = 0.0
   for k in range(n):
     s = state
-    while not isover(state):
+    while not is_over(state):
       s = play(s, random.choice(moves(state)))
     total += evaluate(s)
   return total / n

@@ -91,7 +91,7 @@ Images already in memory as an array (N, H, W) or (N, H, W, 3):
 ```python
 
 class ArrayDataset(Dataset):
-  def __init__(self, X, labels=none, augment=False):
+  def __init__(self, X, labels=None, augment=False):
     self.labels = labels
     self.augment = augment
     X = X.astype(np.float32)
@@ -238,8 +238,8 @@ def features(loader):
 
 Ffit = features(fit_loader_noaug)                  # a loader with augment=False and shuffle=False
 Fval = features(val_loader)
-clf = LogisticRegression(max_iter=2000, C=1.0).fit(F_fit, fit_labels)
-print('val accuracy:', clf.score(F_val, val_labels))
+clf = LogisticRegression(max_iter=2000, C=1.0).fit(Ffit, fit_labels)
+print('val accuracy:', clf.score(Fval, val_labels))
 ```
 
 x = batch[0] if isinstance(batch, (list, tuple)) else batch: a loader with labels gives (images, labels), a test loader gives only images. This line takes the images either way.
@@ -261,7 +261,7 @@ def countparams(model):
   return total
 
 for w in [4, 8, 16, 32]:
-  print(w, count_params(SmallCNN(in_ch=1, K=10, w=w)))
+  print(w, countparams(SmallCNN(in_ch=1, K=10, w=w)))
 ```
 
 ## STEP 3: TRAIN
@@ -293,7 +293,7 @@ def score_fn(model, loader):
       total += len(y)
   return nrc/total
 
-model = fit(model, fitloader, valloader, loss_fn, score_fn, epochs=10, lr=1e-3)
+model = fit(model, fit_loader, val_loader, loss_fn, score_fn, epochs=10, lr=1e-3)
 ```
 
 * Unbalanced classes: nn.CrossEntropyLoss(weight=torch.tensor(class_weights, dtype=torch.float32).to(DEVICE)).
@@ -318,7 +318,7 @@ def predprob(model, loader, flip=True):
       out.append(p.cpu().numpy())
   return np.concatenate(out)
 
-probs = predprobs(model, testloader)
+probs = predprob(model, testloader)
 preds = probs.argmax(axis=1)
 ```
 
@@ -538,7 +538,7 @@ How `video_frames` works:
 ```python
 import matplotlib.pyplot as plt
 
-probs = predict_probs(model, val_loader, flip=False)
+probs = predprob(model, val_loader, flip=False)
 conf_true = probs[np.arange(len(val_labels)), val_labels]           # probability given to the right class
 worst = np.argsort(conf_true)[:12]
 fig, axes = plt.subplots(2, 6, figsize=(16, 6))
@@ -576,7 +576,7 @@ import torchvision
 from torch.utils.data import DataLoader
 from sklearn.model_selection import StratifiedKFold
 
-# paths, labels (ints 0..K-1), test_paths; load_image, ImageDataset, augment, predict_probs from above
+# paths, labels (ints 0..K-1), test_paths; load_image, ImageDataset, augment, predprob from above
 K = len(set(labels))
 kf = StratifiedKFold(n_splits=5, shuffle=True, random_state=0)
 for fit_rows, val_rows in kf.split(paths, labels):
@@ -599,13 +599,13 @@ def loss_fn(model, batch):
     return ce(model(x.to(DEVICE)), y.to(DEVICE))
 
 def score_fn(model, loader):
-    p = predict_probs(model, loader, flip=False)
+    p = predprob(model, loader, flip=False)
     y = np.array(loader.dataset.labels)
     return float((p.argmax(axis=1) == y).mean())
 
 model = fit(model, fit_loader, val_loader, loss_fn, score_fn, epochs=6, lr=1e-4)
-print('val, flipped copies:', (predict_probs(model, val_loader).argmax(axis=1) == np.array(val_ds.labels)).mean())
-pred = predict_probs(model, test_loader).argmax(axis=1)
+print('val, flipped copies:', (predprob(model, val_loader).argmax(axis=1) == np.array(val_ds.labels)).mean())
+pred = predprob(model, test_loader).argmax(axis=1)
 ```
 
 ### template 2: small CNN under a parameter limit
@@ -620,17 +620,17 @@ val_loader = DataLoader(ArrayDataset(X[val_rows], y[val_rows]), batch_size=256, 
 test_loader = DataLoader(ArrayDataset(X_test), batch_size=256, shuffle=False)
 
 w = 4
-while count_params(SmallCNN(in_ch=1, K=K, w=w + 2)) <= LIMIT:
+while countparams(SmallCNN(in_ch=1, K=K, w=w + 2)) <= LIMIT:
     w += 2
 model = SmallCNN(in_ch=1, K=K, w=w).to(DEVICE)
-print('width', w, 'parameters', count_params(model))
+print('width', w, 'parameters', countparams(model))
 
 def score_fn(model, loader):
-    p = predict_probs(model, loader, flip=False)
+    p = predprob(model, loader, flip=False)
     return float((p.argmax(axis=1) == loader.dataset.labels).mean())
 
 model = fit(model, fit_loader, val_loader, loss_fn, score_fn, epochs=15, lr=1e-3)     # loss_fn as in template 1
-pred = predict_probs(model, test_loader, flip=False).argmax(axis=1)
+pred = predprob(model, test_loader, flip=False).argmax(axis=1)
 ```
 
 ### template 3: segmentation

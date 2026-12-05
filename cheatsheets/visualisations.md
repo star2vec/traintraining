@@ -6,7 +6,7 @@ A plot is worth drawing when it changes a decision: which threshold, which K, wh
 
 ```python
 import numpy as np
-import matlotlib.pyplot as plt
+import matplotlib.pyplot as plt
 from PIL import Image
 from sklearn.decomposition import PCA
 ```
@@ -31,7 +31,7 @@ What to look for:
 Two histograms on top of each other (known good vs suspects, class 0 vs class 1):
 ```python
 plt.hist(a, bins=50, alpha=0.5, density=True, label='known valids')
-plt.hist(b, bins=5-, alpha=0.5, density=True, label='suspect')
+plt.hist(b, bins=50, alpha=0.5, density=True, label='suspect')
 plt.legend()
 plt.show()
 ```

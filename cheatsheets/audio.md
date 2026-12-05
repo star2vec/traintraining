@@ -25,7 +25,7 @@ def loadwav(path):
   if (x.dtype == np.int32):
     x = x.astype(np.float32) / (2**31)
   if (x.dtype == np.uint8):
-    x = (x.astype(np.float32) - (2**7)) / (2**15)
+    x = (x.astype(np.float32) - (2**7)) / (2**7)
   if x.ndim == 2:
     x = x.mean(axis=1)
   return sr, x
@@ -43,7 +43,7 @@ def resample(x, sr):
   if sr == TGTSR:
     return x
   t = torch.tensor(x).unsqueeze(0)
-  return torchaudio.functional.resample(t, sr, TGT)[0].numpy()
+  return torchaudio.functional.resample(t, sr, TGTSR)[0].numpy()
 ```
 
 Same length for every clip (needed for CNN batches and fixed size features):
@@ -100,8 +100,8 @@ A spectrogram is the spectrum of many short overlapping pieces, so frequencies a
 N_FFT = 400                                         # 25 ms pieces at 16000
 HOP = 160                                           # a new piece every 10 ms
 
-mel_tf = torchaudio.transforms.MelSpectrogram(sample_rate=TARGET_SR, n_fft=N_FFT, hop_length=HOP, n_mels=64)
-mfcc_tf = torchaudio.transforms.MFCC(sample_rate=TARGET_SR, n_mfcc=20,
+mel_tf = torchaudio.transforms.MelSpectrogram(sample_rate=TGTSR, n_fft=N_FFT, hop_length=HOP, n_mels=64)
+mfcc_tf = torchaudio.transforms.MFCC(sample_rate=TGTSR, n_mfcc=20,
                                      melkwargs={'n_fft': N_FFT, 'hop_length': HOP, 'n_mels': 64})
 
 def log_mel(x):
@@ -126,7 +126,7 @@ def clip_features(x):
     m = mfcc(x)                                     # (20, frames)
     d = np.diff(m, axis=1)                          # change from frame to frame
     return np.concatenate([m.mean(axis=1), m.std(axis=1), d.std(axis=1),
-                           [np.sqrt(np.mean(x ** 2)), len(x) / TARGET_SR]])    # loudness, duration
+                           [np.sqrt(np.mean(x ** 2)), len(x) / TGTSR]])    # loudness, duration
 
 X = np.array([clip_features(w) for w in waves])    # (N, 62)
 ```
@@ -157,10 +157,10 @@ The log-mel is a one channel image (1, 64, frames); the SmallCNN of cv.md 2.B wo
 from torch.utils.data import Dataset, DataLoader
 
 class MelDataset(Dataset):
-    def __init__(self, waves, labels=None, n=TARGET_SR, augment=False):
+    def __init__(self, waves, labels=None, n=TGTSR, augment=False):
         self.M = []
         for w in waves:
-            self.M.append(log_mel(fix_length(w, n)))
+            self.M.append(log_mel(fixlength(w, n)))
         self.M = np.array(self.M)                   # (N, 64, frames)
         self.mean = self.M.mean()
         self.std = self.M.std()
@@ -239,10 +239,10 @@ import pandas as pd
 def prepare(paths, n=None):
     out = []
     for p in paths:
-        sr, x = load_wav(p)
+        sr, x = loadwav(p)
         x = resample(x, sr)
         if n is not None:
-            x = fix_length(x, n)
+            x = fixlength(x, n)
         out.append(x)
     return out
 
@@ -255,7 +255,7 @@ print(sub['label'].value_counts(normalize=True))   # compare with the training s
 sub.to_csv('submission.csv', index=False)
 ```
 
-CNN (4.B): MelDataset(test_waves) with the training mean and spread, then the predict_probs of cv.md 4.A without the flip.
+CNN (4.B): MelDataset(test_waves) with the training mean and spread, then the predprob of cv.md 4.A without the flip.
 
 ## VALIDATION
 
@@ -325,7 +325,7 @@ def loss_fn(model, batch):
     return ce(model(m.to(DEVICE)), yb.to(DEVICE))
 
 def score_fn(model, loader):
-    p = predict_probs(model, loader, flip=False)                # cv.md 4.A
+    p = predprob(model, loader, flip=False)                # cv.md 4.A
     truth = np.array([loader.dataset.labels[i] for i in range(len(loader.dataset))])
     return float((p.argmax(axis=1) == truth).mean())
 
@@ -334,7 +334,7 @@ model = fit(model, fit_loader, val_loader, loss_fn, score_fn, epochs=15, lr=1e-3
 test_ds = MelDataset(prepare(test['path']), n=N_SAMPLES)
 test_ds.mean = fit_ds.mean
 test_ds.std = fit_ds.std
-pred = predict_probs(model, DataLoader(test_ds, batch_size=64), flip=False).argmax(axis=1)
+pred = predprob(model, DataLoader(test_ds, batch_size=64), flip=False).argmax(axis=1)
 pd.DataFrame({'id': test['id'], 'label': [classes[p] for p in pred]}).to_csv('submission.csv', index=False)
 ```
 

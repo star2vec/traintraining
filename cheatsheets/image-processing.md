@@ -383,7 +383,7 @@ def symbol_crops(ink, min_area=15):
             keep = keep | (labels == k)
         part = ink * keep
         ys, xs = np.where(keep)
-        crops.append(crop_square(part, xs.min(), ys.min(), xs.max(), ys.max()))    # 4.B
+        crops.append(cropsquare(part, xs.min(), ys.min(), xs.max(), ys.max()))    # 4.B
     return crops
 
 # train: one symbol per image
@@ -391,7 +391,7 @@ X_train = []
 for p in train['path']:
     ink = to_ink(p)
     ys, xs = np.where(ink > 0.5)
-    X_train.append(crop_square(ink, xs.min(), ys.min(), xs.max(), ys.max()).flatten())
+    X_train.append(cropsquare(ink, xs.min(), ys.min(), xs.max(), ys.max()).flatten())
 X_train = np.array(X_train)
 y_train = train['label'].values
 knn = KNeighborsClassifier(n_neighbors=3).fit(X_train, y_train)
@@ -414,7 +414,7 @@ refs = {}                                           # class -> (SIZE, SIZE) crop
 for c, p in reference_paths.items():
     ink = to_ink(p)
     ys, xs = np.where(ink > 0.5)
-    refs[c] = crop_square(ink, xs.min(), ys.min(), xs.max(), ys.max())
+    refs[c] = cropsquare(ink, xs.min(), ys.min(), xs.max(), ys.max())
 
 def best_match(p):
     ink = to_ink(p)
@@ -425,7 +425,7 @@ def best_match(p):
         ys, xs = np.where(rot > 0.5)
         if len(ys) == 0:
             continue
-        crop = crop_square(rot, xs.min(), ys.min(), xs.max(), ys.max())
+        crop = cropsquare(rot, xs.min(), ys.min(), xs.max(), ys.max())
         c, d = closest(crop, refs)                  # 5.B
         if best_d is None or d < best_d:
             best_d = d

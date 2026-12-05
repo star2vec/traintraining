@@ -61,7 +61,7 @@ import torch
 import torchaudio
 from torchaudio.transforms import MFCC 
 
-mfcc_tf = MFCC.(sample_rate=sr, n_mfcc=20)
+mfcc_tf = MFCC(sample_rate=sr, n_mfcc=20)
 def clipfeats(wave):
   m = mfcc_tf(torch.tensor(wave, dtype=torch.float32)).numpy()
   return np.concatenate(m.mean(axis=1), m.std(axis=1))
@@ -491,9 +491,9 @@ from sklearn.cluster import KMeans
 evalcl(baseline, X_train, groups_train)             # validation section
 evalcl(with_lda, X_train, groups_train)             # keep the LDA lines below only if this one wins
 
-scaler = StamdardScaler().fit(X_train)
-lda = LinearDiscriminanrAnalysis().fit(scaler.transform(X_train))
+scaler = StandardScaler().fit(X_train)
+lda = LinearDiscriminantAnalysis().fit(scaler.transform(X_train))
 Z_test = lda.transform(scaler.transform(X_test))
-labels = Kmeans(n_clusters=K, n_init=50, random_state=0).fit_predict(Z_test)
+labels = KMeans(n_clusters=K, n_init=50, random_state=0).fit_predict(Z_test)
 print(np.bincount(labels))
 ```

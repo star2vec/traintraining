@@ -21,8 +21,8 @@ Step 1 is the same as unsupervised.md step 1. Fit the scaler on X_good when it e
 ```python
 from sklearn.neighbors import NearestNeighbors
 
-nn = NearestNeighbors(n_neighbours=6).fit(X)
-dist, idx = nn.kneighbours(X)
+nn = NearestNeighbors(n_neighbors=6).fit(X)
+dist, idx = nn.kneighbors(X)
 # dist[0] = [0.0, 0.41, 0.77]   distances from row 0 to its 3 nearest rows
 # idx[0]  = [0, 12, 5]          those rows are 0 (itself), 12 and 5
 
@@ -33,8 +33,8 @@ With X_good: fit on X_good and keep all columns, since the scored rows are not i
 X_good is a set of rows you know are normal, for example a training set that the statement says contains no anomalies, calibration images where every symbol is valid, as in tastatura, the rows labeled 0 when only a few labels exist
 
 ```python
-nn = NearestNeighbours(n_neighbours=6).fit(X_good)
-dist, idk = nn.kneighbours(X)
+nn = NearestNeighbors(n_neighbors=6).fit(X_good)
+dist, idx = nn.kneighbors(X)
 score = dist[:, 1:].mean(axis=1)
 ```
 
