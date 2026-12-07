@@ -17,10 +17,10 @@ import numpy as np
 import pandas as pd
 from sklearn.preprocessing import StandardScaler
 
-Xaux = data[cols]
+Xaux = data[cols].copy()
 for c in cols:
-  Xaux[c] = Xaux.fillna(Xaux.median())
-X = StandardScaler().fit_transform(Xaux)
+  Xaux[c] = Xaux[c].fillna(Xaux[c].median())   # each column's gaps get that column's median
+X = StandardScaler().fit_transform(Xaux)       # every column: mean 0, std 1
 ```
 Distances decide everything in clustering, so every column must be on the same scale.
 
