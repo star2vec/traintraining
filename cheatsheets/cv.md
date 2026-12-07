@@ -52,6 +52,16 @@ def loadimg(path, size):
   for c in range(3):
     x[c] = (x[c]-MEAN[c]) / STD[c]
   return torch.tensor(x)
+
+
+def loadgray(path, size):
+  img = Image.open(path).convert('L').resize((size, size))
+  x = np.array(img).astype(np.float32) / 255.0           # (H, W) in [0, 1]
+  x = x.reshape(size, size, 1)                           # (H, W, 1): one channel, like RGB has 3
+  x = x.transpose(2, 0, 1)                               # (1, H, W): channels first
+  for c in range(1):
+    x[c] = (x[c] - MEAN_G[c]) / STD_G[c]
+  return torch.tensor(x)
 ```
 
 * Pretrained model: use its mean and spread (ImageNet values above for torchvision models; Hugging Face models list theirs in preprocessor_config.json).
